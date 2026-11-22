@@ -25986,6 +25986,16 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
      * Called every 60 seconds. If the device has been idle for 30 minutes
      * and no media is playing, disable Wi-Fi and power off.
      */
+    /** Plugged into any power (AC, USB, wireless), charging or full. Sticky broadcast. */
+    private boolean isPluggedIn() {
+        try {
+            Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            return b != null && b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+        } catch (Exception e) {
+            return cachedBatteryCharging;
+        }
+    }
+
     private void checkInactivityShutdown() {
         int minutes = inactivityShutdownMinutes();
         if (minutes <= 0) return;
@@ -26002,6 +26012,13 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
 
         // Don't shut down if USB storage mode is active
         if (currentScreenState == STATE_USB_STORAGE) return;
+
+        // 2026-11-21 — Tucker: never while plugged in (charger, USB, dock). The idle
+        // clock restarts on unplug, so a Y1 taken off the charger gets the full time.
+        if (isPluggedIn()) {
+            resetInactivityTimer();
+            return;
+        }
 
         long idleMs = System.currentTimeMillis() - lastUserInteractionMs;
         if (idleMs >= InactivityShutdownConfig.shutdownDelayMs(minutes)) {
