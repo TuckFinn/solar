@@ -239,14 +239,30 @@ public final class ConnectivityHelper {
         // server configured, and a usable Deezer -- any one missing and the row
         // would only lead to an error.
         if (HomeMenuConfig.ID_DISCOVERY.equals(id)) {
-            return (internetAvailable || localNetworkAvailable) && prefs != null
+            if ((internetAvailable || localNetworkAvailable) && prefs != null
                     && com.solar.launcher.navidrome.NavidromePrefs.isConfigured(prefs)
-                    && com.solar.launcher.deezer.DeezerAccount.hasUsableDeezer(prefs);
+                    && com.solar.launcher.deezer.DeezerAccount.hasUsableDeezer(prefs)) return true;
+            // 2026-11-29 — offline with packed lists: the row stays, and Discovery opens
+            // on its Packed folder (Tucker's photo: Discovery gone from home off Wi-Fi,
+            // though the screen itself had played packs offline since 2026-11-10).
+            return hasPackedSongs();
         }
         if (itemNeedsInternetForDiscovery(id)) return internetAvailable;
         if (itemNeedsLocalNetwork(id)) return localNetworkAvailable;
         if (HomeMenuConfig.ID_PODCASTS.equals(id)) return internetAvailable || podcastsSaved;
         return true;
+    }
+
+    /** Any Discovery list packed on this Y1 with at least one song. */
+    static boolean hasPackedSongs() {
+        try {
+            for (com.solar.launcher.discovery.PackStore.Pack pk
+                    : com.solar.launcher.discovery.PackStore.all()) {
+                if (pk != null && pk.have() > 0) return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     public static boolean shouldShowMenuItem(Context context, String id) {
