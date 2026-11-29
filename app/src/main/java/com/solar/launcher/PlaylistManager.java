@@ -34,9 +34,14 @@ public final class PlaylistManager {
   public static List<Entry> scan(File musicRoot) {
     List<Entry> out = new ArrayList<Entry>();
     if (musicRoot == null || !musicRoot.isDirectory()) return out;
-    collectM3u(musicRoot, musicRoot, out, new java.util.HashSet<String>());
+    // 2026-11-29 — one seen-set for both passes, keyed case-insensitively: the SD
+    // card is FAT, so Music/playlists and Music/Playlists are one folder, and 2Y1's
+    // is named "playlists" -- the walk didn't skip it (exact-case name check) and
+    // the dedicated pass read it again, so every playlist was listed twice.
+    java.util.Set<String> seen = new java.util.HashSet<String>();
+    collectM3u(musicRoot, musicRoot, out, seen);
     File dedicated = playlistsDir(musicRoot);
-    if (dedicated.isDirectory()) collectM3u(dedicated, musicRoot, out, new java.util.HashSet<String>());
+    if (dedicated.isDirectory()) collectM3u(dedicated, musicRoot, out, seen);
     return out;
   }
 
@@ -45,11 +50,12 @@ public final class PlaylistManager {
     if (files == null) return;
     for (File f : files) {
       if (f.isDirectory()) {
-        if (!f.getName().equals("Playlists") || dir.equals(playlistsDir(musicRoot))) {
+        if (!f.getName().equalsIgnoreCase("Playlists")
+            || dir.getAbsolutePath().equalsIgnoreCase(playlistsDir(musicRoot).getAbsolutePath())) {
           collectM3u(f, musicRoot, out, seen);
         }
       } else if (isM3u(f)) {
-        String key = f.getAbsolutePath();
+        String key = f.getAbsolutePath().toLowerCase(java.util.Locale.US);
         if (seen.add(key)) {
           Entry e = parse(f, musicRoot);
           out.add(e);
@@ -65,6 +71,7 @@ public final class PlaylistManager {
   }
 
   public static Entry parse(File m3u, File musicRoot) {
+    synchronized (PlaylistManager.class) { LIST_CACHE.clear(); }   // fresh listings per playlist
     String label = m3u.getName();
     int dot = label.lastIndexOf('.');
     if (dot > 0) label = label.substring(0, dot);
@@ -101,13 +108,55 @@ public final class PlaylistManager {
     if (f.isFile()) return f;
     if (!f.isAbsolute() && playlistDir != null) {
       File rel = new File(playlistDir, p);
-      if (rel.isFile()) return rel;
+      if (rel.isFile()) return trueCase(playlistDir, p, rel);
     }
     if (musicRoot != null) {
       File under = new File(musicRoot, p);
-      if (under.isFile()) return under;
+      if (under.isFile()) return trueCase(musicRoot, p, under);
     }
     return null;
+  }
+
+  /**
+   * 2026-11-29 — The path as the folders are really spelled. The SD card is FAT, so
+   * "playlists/Hearts/x.mp3" opens Music/Playlists/Hearts/x.mp3, but the library DB
+   * and tag caches are keyed by the real spelling: 1Y1 (folder "Playlists", m3u lines
+   * from nookTunes say "playlists/") showed Hearts as raw file names, online or off.
+   * Falls back to {@code fallback} when a part can't be matched.
+   */
+  /** Folder listings for trueCase, reused across one playlist's lines. */
+  private static final java.util.Map<String, String[]> LIST_CACHE = new java.util.HashMap<String, String[]>();
+
+  private static synchronized String[] listCached(File dir) {
+    String k = dir.getPath();
+    if (!LIST_CACHE.containsKey(k)) {
+      if (LIST_CACHE.size() > 256) LIST_CACHE.clear();
+      LIST_CACHE.put(k, dir.list());
+    }
+    return LIST_CACHE.get(k);
+  }
+
+  static File trueCase(File base, String rel, File fallback) {
+    File cur = base;
+    for (String part : rel.replace('\\', '/').split("/")) {
+      if (part.isEmpty() || ".".equals(part)) continue;
+      if ("..".equals(part)) {
+        cur = cur.getParentFile();
+        if (cur == null) return fallback;
+        continue;
+      }
+      File exact = new File(cur, part);
+      String[] names = listCached(cur);
+      String match = null;
+      if (names != null) {
+        for (String n : names) {
+          if (n.equals(part)) { match = n; break; }
+          if (match == null && n.equalsIgnoreCase(part)) match = n;
+        }
+      }
+      cur = match != null ? new File(cur, match) : exact;
+    }
+    return cur.isFile() ? cur : fallback;
   }
 
   public static void saveM3u(Entry entry, File dest) throws Exception {
