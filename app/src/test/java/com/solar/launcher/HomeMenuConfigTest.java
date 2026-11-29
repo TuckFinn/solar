@@ -443,33 +443,26 @@ public class HomeMenuConfigTest {
         throw new AssertionError("radio missing from editor catalog when experiment on");
     }
 
+    /**
+     * 2026-11-29 — Bluetooth moved off the home menu into Settings -> Connections
+     * upstream (b8599e6, 2026-07-31); this test still expected it on home and had
+     * failed since. Home never shows it, even when an old saved order lists it.
+     */
     @Test
-    public void bluetoothVisibleEvenWhenExperimentDisabled() {
-        boolean visibleHasBluetooth = false;
+    public void bluetoothNeverOnHomeEvenWhenSavedThere() {
         for (HomeMenuConfig.Entry e : HomeMenuConfig.loadVisibleForDisplay(prefs, true, true)) {
             if (HomeMenuConfig.ID_BLUETOOTH.equals(e.id)) {
-                visibleHasBluetooth = true;
+                throw new AssertionError("bluetooth on home by default");
             }
         }
-        if (!visibleHasBluetooth) throw new AssertionError("bluetooth hidden while experiment off");
-        boolean editorHasBluetooth = false;
-        for (HomeMenuConfig.Entry e : HomeMenuConfig.loadEditorCatalogEntries(prefs)) {
+        HomeMenuConfig.saveOrder(prefs, Arrays.asList(HomeMenuConfig.ID_BLUETOOTH, HomeMenuConfig.ID_SETTINGS));
+        if (HomeMenuConfig.loadHomeOrderIds(prefs).contains(HomeMenuConfig.ID_BLUETOOTH)) {
+            throw new AssertionError("saved home order kept bluetooth");
+        }
+        for (HomeMenuConfig.Entry e : HomeMenuConfig.loadVisibleForDisplay(prefs, true, true)) {
             if (HomeMenuConfig.ID_BLUETOOTH.equals(e.id)) {
-                editorHasBluetooth = true;
+                throw new AssertionError("bluetooth on home after saving it into the order");
             }
-        }
-        if (!editorHasBluetooth) throw new AssertionError("editor missing bluetooth while experiment off");
-        HomeMenuConfig.setMoreEnabled(prefs, true);
-        HomeMenuConfig.saveMoreOrder(prefs, Arrays.asList(HomeMenuConfig.ID_BLUETOOTH));
-        boolean moreHasBluetooth = false;
-        for (HomeMenuConfig.Entry e : HomeMenuConfig.loadMoreVisible(prefs, true, true)) {
-            if (HomeMenuConfig.ID_BLUETOOTH.equals(e.id)) {
-                moreHasBluetooth = true;
-            }
-        }
-        if (!moreHasBluetooth) throw new AssertionError("more missing bluetooth while experiment off");
-        if (!HomeMenuConfig.shouldShowMoreTile(prefs, true, true)) {
-            throw new AssertionError("more tile should show when bluetooth is the only item");
         }
     }
 
