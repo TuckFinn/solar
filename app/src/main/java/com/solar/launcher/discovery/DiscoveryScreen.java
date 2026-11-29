@@ -256,6 +256,26 @@ public final class DiscoveryScreen {
      * 2026-09-19 — Lands on the playlist that was open. Was: the first row.
      */
     public boolean handleBackPress() {
+        // 2026-11-29 — an error belongs to the level it happened on. render() draws a
+        // pending error before any list, so a station's load error was redrawn on the
+        // playlists and folders too: Back looked stuck (Tucker), then left Discovery.
+        if (error != null && uiMode == UI_TRACKS) {
+            error = null;
+            loading = false;
+            if (folderSkipped) {
+                focusIndex = indexOfFolder(openFolder);
+                uiMode = UI_FOLDERS;
+                openFolder = null;
+                folderSkipped = false;
+            } else {
+                focusIndex = indexOfPlaylist(openPlaylist);
+                uiMode = UI_PLAYLISTS;
+            }
+            openPlaylist = null;
+            render();
+            return true;
+        }
+        error = null;
         if (uiMode == UI_TRACKS && !listShown()) {
             // Off Deezer's download panel, back to the songs, on the one picked. The
             // download carries on; it opens Now Playing when the song is ready.
@@ -418,6 +438,9 @@ public final class DiscoveryScreen {
                 if (com.solar.launcher.ConnectivityHelper.isOnline(host.context())) {
                     try {
                         got = DiscoveryClient.tracks(baseUrl(), p.id);
+                    } catch (java.io.FileNotFoundException e) {
+                        // HttpURLConnection's 404: its message is just the URL
+                        err = "that list is gone (it may have rotated out)";
                     } catch (Exception e) {
                         err = String.valueOf(e.getMessage());
                     }
