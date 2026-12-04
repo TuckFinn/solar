@@ -26047,6 +26047,9 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
         @Override public void run() {
             if (!freezeDanceOn) return;
             if (isActiveAudioPlaying()) {
+                // Playing again (Play pressed during a freeze): the pending restart is
+                // spent, so a pause by hand afterwards stays paused.
+                freezeHandler.removeCallbacks(freezeResume);
                 freezePlayedMs += FREEZE_TICK_MS;
                 if (freezePlayedMs >= freezeTargetMs) {
                     playOrPauseMusic();                       // pause
@@ -26056,11 +26059,24 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
                             getString(R.string.freeze_dance_freeze), Toast.LENGTH_LONG);
                     t.setGravity(android.view.Gravity.CENTER, 0, 0);
                     t.show();
+                    // 2026-12-04 — Tucker: the music starts again by itself, after a
+                    // random 4-8 s freeze (time to sit down for musical chairs).
+                    freezeHandler.removeCallbacks(freezeResume);
+                    freezeHandler.postDelayed(freezeResume, FREEZE_HOLD_MIN_MS
+                            + (long) (freezeRandom.nextDouble() * (FREEZE_HOLD_MAX_MS - FREEZE_HOLD_MIN_MS)));
                 }
             }
             freezeHandler.postDelayed(this, FREEZE_TICK_MS);
         }
     };
+
+    /** End of a freeze: play again, unless Freeze Dance was switched off or Play came first. */
+    private final Runnable freezeResume = new Runnable() {
+        @Override public void run() {
+            if (freezeDanceOn && !isActiveAudioPlaying()) playOrPauseMusic();
+        }
+    };
+    private static final long FREEZE_HOLD_MIN_MS = 4_000L, FREEZE_HOLD_MAX_MS = 8_000L;
 
     private long nextFreezeMs() {
         return FREEZE_MIN_MS + (long) (freezeRandom.nextDouble() * (FREEZE_MAX_MS - FREEZE_MIN_MS));
@@ -26069,6 +26085,7 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
     private void setFreezeDance(boolean on) {
         freezeDanceOn = on;
         freezeHandler.removeCallbacks(freezeTick);
+        freezeHandler.removeCallbacks(freezeResume);
         freezePlayedMs = 0L;
         freezeTargetMs = nextFreezeMs();
         if (on) freezeHandler.postDelayed(freezeTick, FREEZE_TICK_MS);

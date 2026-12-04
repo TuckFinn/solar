@@ -377,7 +377,7 @@
     <!-- Settings main -->
     <string name="settings_title">Settings</string>
     <string name="freeze_dance_mode">Freeze Dance</string>
-    <string name="freeze_dance_on">Freeze Dance on: the music stops at random. Press Play to dance again.</string>
+    <string name="freeze_dance_on">Freeze Dance on: the music stops at random, then plays again on its own.</string>
     <string name="freeze_dance_off">Freeze Dance off</string>
     <string name="freeze_dance_freeze">❄ FREEZE! ❄</string>
     <string name="settings_shuffle_mode">Shuffle Mode</string>
