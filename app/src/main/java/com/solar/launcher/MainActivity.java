@@ -26040,7 +26040,7 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
     private long freezePlayedMs = 0L;
     private long freezeTargetMs = 0L;
     private final Handler freezeHandler = new Handler(android.os.Looper.getMainLooper());
-    private static final long FREEZE_MIN_MS = 10_000L, FREEZE_MAX_MS = 30_000L, FREEZE_TICK_MS = 1_000L;
+    private static final long FREEZE_MIN_MS = 8_000L, FREEZE_MAX_MS = 20_000L, FREEZE_TICK_MS = 1_000L;
     private final java.util.Random freezeRandom = new java.util.Random();
 
     private final Runnable freezeTick = new Runnable() {
@@ -33255,7 +33255,7 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
                 }
             }, true);
             // 2026-12-04 — Freeze Dance (Tucker's daughter's idea): for freeze dance and
-            // musical chairs. On, the music stops after a random 10-30 s of playing and
+            // musical chairs. On, the music stops after a random 8-20 s of playing and
             // shows FREEZE; Play starts the next round.
             addContextAction(getString(R.string.freeze_dance_mode), null, stateOnOff(freezeDanceOn),
                     new Runnable() {
