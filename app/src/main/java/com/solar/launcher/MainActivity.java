@@ -26032,6 +26032,50 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
      * Technical: ownership ladder ({@link #isActiveAudioPlaying}) + engines outside it.
      * 2026-10-05
      */
+    // --- Freeze Dance (2026-12-04) ---
+    // Session-only (off after a restart, so it never surprises anyone later). A 1 s tick
+    // counts only time the music is really playing, so a pause by hand, a song change
+    // or a buffering Deezer stream don't shorten or lengthen a round.
+    private boolean freezeDanceOn = false;
+    private long freezePlayedMs = 0L;
+    private long freezeTargetMs = 0L;
+    private final Handler freezeHandler = new Handler(android.os.Looper.getMainLooper());
+    private static final long FREEZE_MIN_MS = 10_000L, FREEZE_MAX_MS = 30_000L, FREEZE_TICK_MS = 1_000L;
+    private final java.util.Random freezeRandom = new java.util.Random();
+
+    private final Runnable freezeTick = new Runnable() {
+        @Override public void run() {
+            if (!freezeDanceOn) return;
+            if (isActiveAudioPlaying()) {
+                freezePlayedMs += FREEZE_TICK_MS;
+                if (freezePlayedMs >= freezeTargetMs) {
+                    playOrPauseMusic();                       // pause
+                    freezePlayedMs = 0L;
+                    freezeTargetMs = nextFreezeMs();
+                    Toast t = Toast.makeText(MainActivity.this,
+                            getString(R.string.freeze_dance_freeze), Toast.LENGTH_LONG);
+                    t.setGravity(android.view.Gravity.CENTER, 0, 0);
+                    t.show();
+                }
+            }
+            freezeHandler.postDelayed(this, FREEZE_TICK_MS);
+        }
+    };
+
+    private long nextFreezeMs() {
+        return FREEZE_MIN_MS + (long) (freezeRandom.nextDouble() * (FREEZE_MAX_MS - FREEZE_MIN_MS));
+    }
+
+    private void setFreezeDance(boolean on) {
+        freezeDanceOn = on;
+        freezeHandler.removeCallbacks(freezeTick);
+        freezePlayedMs = 0L;
+        freezeTargetMs = nextFreezeMs();
+        if (on) freezeHandler.postDelayed(freezeTick, FREEZE_TICK_MS);
+        Toast.makeText(this, getString(on ? R.string.freeze_dance_on : R.string.freeze_dance_off),
+                Toast.LENGTH_SHORT).show();
+    }
+
     private boolean isAnyPlaybackKeepingAwake() {
         boolean active = false, mp = false, fm = false, netRadio = false, video = false;
         try { active = isActiveAudioPlaying(); } catch (Exception ignored) {}
@@ -33191,6 +33235,16 @@ if (OverlayKeyGate.isOverlayNavigationKey(code) || Y1InputKeys.isBackKey(code)) 
                         prefs.edit().putInt("repeat_mode", repeatMode).commit();
                     } catch (Exception ignored) {}
                     updatePlayerStatusIndicators();
+                }
+            }, true);
+            // 2026-12-04 — Freeze Dance (Tucker's daughter's idea): for freeze dance and
+            // musical chairs. On, the music stops after a random 10-30 s of playing and
+            // shows FREEZE; Play starts the next round.
+            addContextAction(getString(R.string.freeze_dance_mode), null, stateOnOff(freezeDanceOn),
+                    new Runnable() {
+                @Override
+                public void run() {
+                    setFreezeDance(!freezeDanceOn);
                 }
             }, true);
             addContextAction(getString(R.string.context_action_play_pause), null, null, new Runnable() {
